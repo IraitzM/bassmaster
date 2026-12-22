@@ -1,3 +1,4 @@
+import { musicXML } from './musicxml.ts'
 import { clock, harmony, strings, tuning, unknown, withOctave, type Session } from './music.ts'
 
 export function csv(s:Session) {
@@ -40,8 +41,13 @@ export function textTab(s:Session) {
   }
   return lines.join('\n')
 }
-export function download(s:Session,format:'csv'|'txt') {
-  const blob=new Blob([format==='csv'?csv(s):textTab(s)],{type:format==='csv'?'text/csv':'text/plain'})
+export function download(s:Session,format:'csv'|'txt'|'musicxml') {
+  const formats={
+    csv:[csv,'text/csv'], txt:[textTab,'text/plain'],
+    musicxml:[musicXML,'application/vnd.recordare.musicxml+xml'],
+  } as const
+  const [serialize,type]=formats[format]
+  const blob=new Blob([serialize(s)],{type})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(blob)
   a.download=s.title.replace(/[^\w -]/g,'_')+'.'+format

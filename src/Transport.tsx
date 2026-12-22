@@ -50,7 +50,7 @@ function Wave({p,s}:{p:Playback;s:Session}) {
   </div>
 }
 
-export function Transport({s,p}:{s:Session;p:Playback}) {
+export function Transport({s,p,compact}:{s:Session;p:Playback;compact?:boolean}) {
   const {volume,playing,loop,time}=p
   const lastVolume=useRef(0.8)
   const controls=(['a','b'] as const).map(key=>
@@ -67,8 +67,8 @@ export function Transport({s,p}:{s:Session;p:Playback}) {
           if (Number.isFinite(value) && value!==parseTime(clock(loop[key],2))) p.updateLoop({...loop,[key]:value,on:true})
         }}/>
     </label>)
-  return <section className="panel player" aria-label="Audio player">
-    <Wave p={p} s={s}/>
+  return <section className={'panel player'+(compact?' sheet-player':'')} aria-label="Audio player">
+    {!compact && <Wave p={p} s={s}/>}
     <div className="controls">
       <div className="transport">
         <button className="icon-btn" title="Back to start" onClick={()=>p.seek(loop.on?loop.a:0)}><SkipBack fill="currentColor" size={18}/></button>

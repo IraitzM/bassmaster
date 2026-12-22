@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AudioLines, Captions, Check, ChevronRight, Download, Ellipsis, ExternalLink, FileMusic, FileText, Keyboard, LibraryBig, ListMusic, Metronome, Music2, Plus, SlidersHorizontal, Trash2, Youtube } from 'lucide-react'
+import { AudioLines, BookOpen, Captions, Check, ChevronRight, Download, Ellipsis, ExternalLink, FileMusic, FileText, Keyboard, LibraryBig, ListMusic, Metronome, Music2, Plus, SlidersHorizontal, Trash2, Youtube } from 'lucide-react'
 import { makeDemo } from './demo.ts'
 import { clamp, clock, type Session, type Chord, type Note } from './music.ts'
 import { usePlayback } from './usePlayback.ts'
 import { Transport } from './Transport.tsx'
+import { LeadSheet } from './LeadSheet.tsx'
 import { Score } from './Score.tsx'
 import { EditChord, EditNote, Help, Modal, Setup, Shortcuts } from './Dialogs.tsx'
 import { Import } from './Import.tsx'
@@ -26,7 +27,8 @@ function App() {
   const [current,setCurrent]=useState<Current>({s:demo.session,audio:demo.audio})
   const [sessions,setSessions]=useState<Session[]>([demo.session])
   const [dialog,setDialog]=useState<Dialog>()
-  const [library,setLibrary]=useState(false)
+  const [view,setView]=useState<'studio'|'sheet'|'library'>('studio')
+  const library=view==='library'
   const [warning,setWarning]=useState('')
   const [notice,setNotice]=useState('')
   const [saving,setSaving]=useState(false)
@@ -62,20 +64,20 @@ function App() {
   function create(session:Session,blob?:Blob) {
     setDialog(undefined)
     setCurrent({s:session,audio:blob || (session.id===s.id?audio:undefined)})
-    setLibrary(false)
+    setView('studio')
     persist(session,blob)
     if (!session.videoId) setNotice(session.notes.length+' notes found. Check the draft in Edit.')
   }
   function add(link?:string) {
     modal('New session',<Import onCreate={create} link={link}/>)
   }
-  async function load(item:Session) {
+  async function load(item:Session,target:'studio'|'sheet'='studio') {
     if (item.id!==s.id) {
       const audio=item.id==='demo'?demo.audio:item.videoId?undefined:await store.recording(item.id).catch(()=>undefined)
       if (!audio && !item.videoId) {setWarning('Could not open the saved audio for this session.');return}
       setCurrent({s:item,audio})
     }
-    setLibrary(false)
+    setView(target)
   }
   function remove(item:Session) {
     modal('Delete session?',<div className="form"><p>Remove “{item.title}” and its saved audio and transcription from this browser?</p>
@@ -94,10 +96,11 @@ function App() {
   return <>
     <header>
       <div className="wrap topbar">
-        <button className="brand" onClick={()=>setLibrary(false)}><img src={MARK} alt=""/>Bassmaster</button>
+        <button className="brand" onClick={()=>setView('studio')}><img src={MARK} alt=""/>Bassmaster</button>
         <nav>
-          <button aria-pressed={!library} onClick={()=>setLibrary(false)}><AudioLines/>Studio</button>
-          <button aria-pressed={library} onClick={()=>{pause.current();setLibrary(true)}}><LibraryBig/>Library</button>
+          <button aria-pressed={view==='studio'} onClick={()=>setView('studio')}><AudioLines/>Studio</button>
+          <button aria-pressed={view==='sheet'} onClick={()=>setView('sheet')}><BookOpen/>Lead sheet</button>
+          <button aria-pressed={library} onClick={()=>{pause.current();setView('library')}}><LibraryBig/>Library</button>
         </nav>
         <div className="head-actions">
           <button className="icon-btn" onClick={shortcuts} title="Keyboard shortcuts (?)"><Keyboard size={21}/></button>
@@ -115,10 +118,11 @@ function App() {
             <button onClick={()=>load(item)}><Cover s={item}/><span><b>{item.title}</b>
               <small>{sources[item.source]} · {clock(item.duration)} · {item.bpm} BPM</small></span>
               <ChevronRight size={18}/></button>
+            <button className="library-sheet" aria-label={'Lead sheet for '+item.title} onClick={()=>load(item,'sheet')}><BookOpen size={16}/>Lead sheet</button>
             {item.source!=='demo' && <button className="icon-btn" title="Delete session" onClick={()=>remove(item)}><Trash2 size={17}/></button>}
           </div>)}
         </div>
-      </div>:<Studio key={s.id} s={s} audio={audio} open={modal} update={update} create={create} add={add}
+      </div>:<Studio sheet={view==='sheet'} switchTo={v=>{setDialog(undefined);setView(v)}} key={s.id} s={s} audio={audio} open={modal} update={update} create={create} add={add}
         pausedRef={pause} dialog={!!dialog} shortcuts={shortcuts}/>}
       <div className="save-status">{saving?'Saving…':!warning && <><Check size={14}/>Saved locally</>}</div>
     </main>
@@ -128,11 +132,12 @@ function App() {
 }
 
 type StudioProps=Current & {
+  sheet:boolean; switchTo:(view:'studio'|'sheet')=>void
   open:(title:string,content:ReactNode)=>void; update:(s:Session)=>void
   create:(s:Session,b?:Blob)=>void; add:(link?:string)=>void
   pausedRef:{current:()=>void};dialog:boolean;shortcuts:()=>void
 }
-function Studio({s,audio,open,update,create,add,pausedRef,dialog,shortcuts}:StudioProps) {
+function Studio({s,audio,sheet,switchTo,open,update,create,add,pausedRef,dialog,shortcuts}:StudioProps) {
   const p=usePlayback(s,audio,(duration,title)=>{
     const newTitle=s.title==='YouTube session' && title ? title:s.title
     if (Math.abs(s.duration-duration)>0.01 || newTitle!==s.title)
@@ -142,6 +147,7 @@ function Studio({s,audio,open,update,create,add,pausedRef,dialog,shortcuts}:Stud
   function settings() {open('Session settings',<Setup s={s} save={update}/>)}
   function exportFile() {
     open('Export transcription',<div className="form">
+      <button className="choice" onClick={()=>switchTo('sheet')}><BookOpen/><span>Lead sheet<small>MusicXML and printable score</small></span><ChevronRight/></button>
       <button className="choice" onClick={()=>download(s,'txt')}><FileText/><span>Bass tab<small>Plain text · Sixteenth-note grid</small></span><Download/></button>
       <button className="choice" onClick={()=>download(s,'csv')}><ListMusic/><span>Notes & harmony<small>CSV · Timing, fingerings, chords and scales</small></span><Download/></button>
     </div>)
@@ -157,7 +163,7 @@ function Studio({s,audio,open,update,create,add,pausedRef,dialog,shortcuts}:Stud
           <AudioLines/><span>{s.videoId?'Transcribe tab audio':'Analyze again'}<small>{s.videoId?'Record a passage in a new session':'Rebuild the tab with a new tempo or range'}</small></span><ChevronRight/></button>}
     </div>)
   }
-  const link='https://youtu.be/'+s.videoId+'?t='+Math.floor(p.time)
+  const link=FILES_ONLY?'':'https://youtu.be/'+s.videoId+'?t='+Math.floor(p.time)
   function capture(){add(link)}
   function note(n:Note,existing=false) {
     open(existing?'Edit note':'Add note',<EditNote n={n} existing={existing} duration={s.duration} save={next=>{
@@ -211,18 +217,19 @@ function Studio({s,audio,open,update,create,add,pausedRef,dialog,shortcuts}:Stud
         <button className="icon-btn more" onClick={options} title="Session options"><Ellipsis size={21}/></button>
       </div>
     </div>
-    {s.videoId && <div className="panel youtube">
+    {!FILES_ONLY && s.videoId && <div className="panel youtube">
       <div ref={p.container} className="embed"/>
       <div><h2><Captions/>Transcribe this solo</h2>
-        <p>Use Edit to enter notes and chords as you listen. To analyze the audio, open the passage in another tab and record it as a new session.</p>
+        <p>Use Edit to enter notes and chords as you listen. For automatic analysis, import your own audio file. Check both the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms</a> and your rights before recording.</p>
         <a href={link} target="_blank" rel="noreferrer">Open at {clock(p.time)} <ExternalLink size={14}/></a>
         <button className="primary" onClick={capture}><AudioLines size={17}/>Transcribe audio</button>
       </div>
     </div>}
-    <Transport p={p} s={s}/>
+    <Transport p={p} s={s} compact={sheet}/>
+    {sheet?<LeadSheet s={s} p={p} studio={()=>switchTo('studio')}/>:
     <Score s={s} p={p} onNote={note} onChord={chord} setScale={(chord,scale)=>{
       update({...s,chords:s.chords.map(c=>c===chord?{...chord,scale}:c)})
-    }} help={()=>open('Understanding harmony',<Help/>)}/>
+    }} help={()=>open('Understanding harmony',<Help/>)}/>}
   </>
 }
 

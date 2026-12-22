@@ -1,6 +1,7 @@
 {
   "name": "bassmaster",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +9,9 @@
     "start": "node build.mjs --serve",
     "build": "tsc --noEmit && node build.mjs",
     "preview": "node build.mjs --serve",
-    "test": "npm run build && node --experimental-strip-types --test --test-isolation=none tests/*.test.mjs",
-    "test:browser": "npm run build && node --experimental-strip-types tests/browser.mjs"
+    "test": "npm run build && node build.mjs --files-only && node --experimental-strip-types --test --test-isolation=none tests/*.test.mjs",
+    "test:browser": "npm run build && node --experimental-strip-types tests/browser.mjs",
+    "build:files": "tsc --noEmit && node build.mjs --files-only"
   },
   "dependencies": {
     "lucide-react": "0.577.0",

@@ -55,7 +55,7 @@ export function notate(s:Session):Sheet {
     const start=Math.min(s.notes[0]?.at ?? Infinity,s.chords[0]?.at ?? Infinity)
     const n=s.notes.at(-1)
     const end=Math.max(n?n.at+n.duration:0,s.chords.at(-1)?.at ?? 0)
-    first=Math.max(first,Math.floor(tick(start)/size))
+    first=Math.max(first,Math.floor(Math.min(total-1,tick(start))/size))
     last=Math.min(last,Math.floor(Math.max(tick(end)-1,tick(s.chords.at(-1)?.at ?? start),tick(n?.at ?? start))/size))
     result.first=first
   }
@@ -76,7 +76,8 @@ export function notate(s:Session):Sheet {
     const next=attacks[i+1]?.[0] ?? total
     // Close brief articulation gaps to avoid a forest of tiny rests.
     const rawEnd=(n.at+n.duration-s.offset)/seconds
-    const end=clamp(next-rawEnd<0.7?next:Math.round(rawEnd),at+1,next)
+    const gap=Math.min(1.25,Math.max(0.7,(next-at)*0.32))
+    const end=clamp(next-rawEnd<gap?next:Math.round(rawEnd),at+1,next)
     while (ci+1<s.chords.length && s.chords[ci+1].at<=n.at+0.00001) {
       const chord=s.chords[++ci]
       spell=chordInfo(chord.symbol).root<0?undefined:harmony(chord,[],s.key).spell

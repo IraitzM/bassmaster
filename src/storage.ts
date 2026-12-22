@@ -5,7 +5,7 @@ const memory = new Map<string, Blob>()
 
 function db() {
   return connection ??= new Promise<IDBDatabase>((resolve,reject) => {
-    const req=indexedDB.open('bassmaster',1)
+    const req=indexedDB.open(FILES_ONLY?'bassmaster-files':'bassmaster',1)
     req.onupgradeneeded=()=>{
       req.result.createObjectStore('sessions',{keyPath:'id'})
       req.result.createObjectStore('audio')

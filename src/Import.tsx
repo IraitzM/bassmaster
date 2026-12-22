@@ -16,7 +16,7 @@ const limit=600
 const baseSettings={beats:4,offset:0,split:false,lead:false}
 
 export function Import({onCreate,link,existing,audio}:Props) {
-  const [tab,setTab]=useState(link?2:0)
+  const [tab,setTab]=useState(FILES_ONLY?1:link?2:0)
   const [url,setUrl]=useState(link || '')
   const [title,setTitle]=useState(existing?.title || '')
   const [file,setFile]=useState<Blob|undefined>(audio)
@@ -30,7 +30,7 @@ export function Import({onCreate,link,existing,audio}:Props) {
   const capture=useRef<MediaRecorder|null>(null)
   const worker=useRef<Worker|null>(null)
   const alive=useRef(true)
-  const video=youtubeLink(url)
+  const video=FILES_ONLY?null:youtubeLink(url)
   const source=tab===2?'tab':'file'
   const busy=progress!==undefined
   useEffect(()=>()=>{
@@ -39,6 +39,7 @@ export function Import({onCreate,link,existing,audio}:Props) {
     if (capture.current?.state==='recording') capture.current.stop()
   },[])
   function openVideo() {
+    if (FILES_ONLY) return
     if (!video) { setError('Paste a video link from youtube.com or youtu.be.'); return }
     if (settings.offset>=Math.max(180,video.start+60)) {setError('Choose a downbeat close to the start of your passage.');return}
     onCreate({
@@ -98,6 +99,7 @@ export function Import({onCreate,link,existing,audio}:Props) {
     }
   }
   async function record() {
+    if (FILES_ONLY) return
     setError('')
     let stream:MediaStream|undefined
     let ctx:AudioContext|undefined
@@ -158,7 +160,7 @@ export function Import({onCreate,link,existing,audio}:Props) {
   return <form className="import form" onSubmit={e=>{e.preventDefault(); if (!busy && !recording) {
     if (tab===0 && !existing) openVideo(); else void transcribe()
   }}}>
-    {!existing && <div className="import-tabs">
+    {!existing && !FILES_ONLY && <div className="import-tabs">
       {tabs.map((t,i)=>{
         const Icon=[Youtube,FileAudio,MonitorPlay][i]
         return <button key={i} type="button" disabled={busy || recording} aria-pressed={i===tab}
@@ -166,12 +168,12 @@ export function Import({onCreate,link,existing,audio}:Props) {
       })}
     </div>}
     {existing?<p>Rebuild the tab and chords from this recording. This replaces any note, chord and scale edits in the session.</p>:
-      tab===0?<>
+      !FILES_ONLY && tab===0?<>
         <label>YouTube link<input autoFocus type="text" placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={e=>{setUrl(e.target.value); setError('')}}/></label>
-        <p>Open the video for slow playback, loops and manual tab. Automatic transcription uses audio from a shared browser tab.</p>
-        {video && <button className="btn" type="button" onClick={()=>{setTab(2);setError('')}}><MonitorPlay/>Transcribe via tab audio</button>}
+        <p>Open the video for playback and manual transcription. Follow the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms</a>. For automatic analysis, use an authorized local recording.</p>
+        {video && <button className="btn" type="button" onClick={()=>{setTab(2);setError('')}}><MonitorPlay/>Tab audio · authorized sources only</button>}
         {location.protocol==='file:' && <p className="notice">For embedded YouTube playback, run the app on localhost. You can also use Tab audio from here.</p>}
-      </>:tab===1?<label className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if (!busy) choose(e.dataTransfer.files[0])}}>
+      </>:FILES_ONLY || tab===1?<label className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault(); if (!busy) choose(e.dataTransfer.files[0])}}>
         <Upload/>{file?(file as File).name:'Choose a file or drop it here'}
         <small>WAV, MP3 or browser-supported audio · Up to 10 min</small>
         <input disabled={busy} type="file" accept="audio/*,video/mp4,video/webm" onChange={e=>choose(e.target.files?.[0])}/>
@@ -182,7 +184,7 @@ export function Import({onCreate,link,existing,audio}:Props) {
             <span>● {clock(elapsed)}</span><meter min={0} max={1} value={level} aria-label="Audio level"/>
             <button type="button" className="btn" onClick={()=>capture.current?.stop()}><Square size={13} fill="currentColor"/>Stop</button>
           </div>:<button type="button" className="btn" disabled={busy} onClick={record}><MonitorPlay/>{file?'Record again · '+clock(elapsed)+' captured':'Share tab audio'}</button>}
-        <small>Only audio is recorded. Use material you have permission to record. Limit 10 minutes.</small>
+        <small>Only audio is saved. Check permission from the platform and rights holders before recording. Browser access alone grants no music rights. Limit 10 minutes.</small>
       </>}
     {!recording && !busy && <>
       {!existing && <label>Session name<input placeholder="Optional" value={title} onChange={e=>setTitle(e.target.value)} maxLength={100}/></label>}
@@ -198,7 +200,7 @@ export function Import({onCreate,link,existing,audio}:Props) {
           <label>Detect chords<select value={+settings.split} onChange={e=>setSettings({...settings,split:!!+e.target.value})}><option value={0}>Every bar</option><option value={1}>Every half bar</option></select></label>
         </div>}
       </details>
-      {(existing || tab!==0) && <small>Estimates work best with a clear solo and steady beat. Check the notes and chords by ear.</small>}
+      {(existing || tab!==0) && <small>Use recordings you have the right to transcribe. Check the notes and chords by ear.</small>}
     </>}
     {error && <p className="error" role="alert">{error}</p>}
     {busy?<div className="progress">Analyzing audio… {progress}%<progress value={progress} max="100"/></div>:

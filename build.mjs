@@ -1,8 +1,10 @@
 import { build } from 'esbuild'
 import { watch } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 
+const filesOnly=process.argv.includes('--files-only')
+const output=filesOnly?'dist/bassmaster-files.html':'dist/index.html'
 async function bundle() {
   const options = { bundle:true, write:false, minify:true, target:'es2022', format:'iife' }
   const worker=await build({...options,entryPoints:['src/worker.ts']})
@@ -13,23 +15,24 @@ async function bundle() {
     define:{
       'process.env.NODE_ENV':'"production"',
       ANALYZER_SCRIPT:JSON.stringify(worker.outputFiles[0].text),
-      MARK:JSON.stringify(mark), COVER_ART:JSON.stringify(cover),
+      FILES_ONLY:JSON.stringify(filesOnly), MARK:JSON.stringify(mark), COVER_ART:JSON.stringify(cover),
     },
   })
   const js=outputFiles.find(o=>o.path.endsWith('.js')).text
   const css=outputFiles.find(o=>o.path.endsWith('.css')).text
   const licenses=await Promise.all([
+    ...(await readdir('.')).filter(file=>/^LICENSE(?:\.md|\.txt)?$/i.test(file)),
     'public/fonts/Inter-LICENSE.txt',...['react','react-dom','scheduler','lucide-react'].map(p=>'node_modules/'+p+'/LICENSE'),
   ].map(async file=>file+'\n'+await readFile(file,'utf8')))
   // Inlining also lets the demo, audio import and analysis run directly from disk.
   const page=(await readFile('index.html','utf8'))
     .replace('/mark.svg',mark)
-    .replace('</body>',()=>'<script type="text/plain" id="licenses">'+licenses.join('\n')+'</script></body>')
+    .replace('</body>',()=>'<script type="text/plain" id="licenses">'+licenses.join('\n').replaceAll('</script','<\\/script')+'</script></body>')
     .replace('</head>',()=>'<style>'+css+'</style></head>')
     .replace('<script type="module" src="/src/main.tsx"></script>',()=>'<script>'+js.replaceAll('</script','<\\/script')+'</script>')
   await mkdir('dist',{recursive:true})
-  await writeFile('dist/index.html',page)
-  console.log('Built dist/index.html')
+  await writeFile(output,page)
+  console.log('Built '+output)
   return page
 }
 let page=await bundle()

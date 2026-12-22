@@ -36,7 +36,7 @@ export function youtube() {
       clearTimeout(timeout)
       api=undefined
       script.remove()
-      reject(Error('Could not connect to YouTube. Check your connection or share a video tab instead.'))
+      reject(Error('Could not connect to YouTube. Check your connection or use an authorized audio file.'))
     }
     const timeout=setTimeout(fail,15000)
     script.src='https://www.youtube.com/iframe_api'

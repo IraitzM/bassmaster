@@ -18,7 +18,7 @@ function resume(s: Session) {
 }
 
 export function usePlayback(session: Session, audio: Blob | undefined, metadata: (duration:number,title?:string)=>void) {
-  const video=session.videoId
+  const video=FILES_ONLY?undefined:session.videoId
   const [preferences]=useState(()=>resume(session))
   const initial=preferences.time
   const [time,setTime]=useState(initial)
@@ -123,7 +123,7 @@ export function usePlayback(session: Session, audio: Blob | undefined, metadata:
         URL.revokeObjectURL(url)
       }
     }
-    if (!video) return
+    if (FILES_ONLY || !video) return
     let embed: Player | undefined
     let timer: ReturnType<typeof setTimeout>
     const updateVideo=()=>{
@@ -137,11 +137,11 @@ export function usePlayback(session: Session, audio: Blob | undefined, metadata:
         if (latest.current.time>length) setTime(0)
       }
     }
-    youtube().then(api=>{
+    if (!FILES_ONLY) youtube().then(api=>{
       if (closed || !container.current) return
       const mount=document.createElement('div')
       container.current.replaceChildren(mount)
-      timer=setTimeout(()=>setError('YouTube did not load. Try sharing the video tab instead.'),18000)
+      timer=setTimeout(()=>setError('YouTube did not load. Check your connection or use an authorized audio file.'),18000)
       embed=new api.Player(mount,{
         videoId:video,width:'100%',height:'100%',
         playerVars:{playsinline:1,start:Math.floor(initial),origin:location.origin},
@@ -171,7 +171,7 @@ export function usePlayback(session: Session, audio: Blob | undefined, metadata:
             clearTimeout(timer)
             setReady(false)
             setPlaying(false)
-            setError('YouTube could not play this embed ('+data+'). Open the video in another tab and use Share tab audio.')
+            setError('YouTube could not play this embed ('+data+'). Check that embedding is allowed or use an authorized audio file.')
           },
         },
       })
