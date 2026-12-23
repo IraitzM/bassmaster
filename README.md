@@ -14,7 +14,7 @@
 
 Bassmaster is a local practice studio for four-string electric bass. Play a passage slowly, mark a loop, and follow a synchronized transcription, chord chart and fretboard. The included one-minute study, **Midnight Changes**, is an original synthesized performance with an authored score.
 
-The code uses the [MIT license](LICENSE). See [Preparing an open-source release](#preparing-an-open-source-release) for music rights, YouTube restrictions and distribution checks.
+The code uses the [MIT license](LICENSE). See [Use and responsibility](#use-and-responsibility) for music rights and usage notes.
 
 ## Start
 
